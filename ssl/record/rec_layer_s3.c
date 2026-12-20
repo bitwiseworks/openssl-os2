@@ -520,7 +520,15 @@ int ossl_tls_handle_rlayer_return(SSL_CONNECTION *s, int writing, int ret,
                     SSL_R_UNEXPECTED_EOF_WHILE_READING, NULL);
             }
         } else if (ret == OSSL_RECORD_RETURN_FATAL) {
-            int al = s->rlayer.rrlmethod->get_alert_code(s->rlayer.rrl);
+            /*
+             * A fatal write can reach here after the record layer has been
+             * torn down (rrlmethod/rrl NULL), e.g. when the BIO write fails
+             * without BIO_should_retry() during SSL_accept().  Treat that as
+             * "no alert" instead of dereferencing a NULL pointer.
+             */
+            int al = (s->rlayer.rrlmethod != NULL && s->rlayer.rrl != NULL)
+                ? s->rlayer.rrlmethod->get_alert_code(s->rlayer.rrl)
+                : SSL_AD_NO_ALERT;
 
             if (al != SSL_AD_NO_ALERT) {
                 ERR_new();
