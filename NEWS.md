@@ -7,6 +7,7 @@ release. For more details please read the CHANGES file.
 OpenSSL Releases
 ----------------
 
+ - [OpenSSL 3.5](#openssl-35)
  - [OpenSSL 3.4](#openssl-34)
  - [OpenSSL 3.3](#openssl-33)
  - [OpenSSL 3.2](#openssl-32)
@@ -19,12 +20,12 @@ OpenSSL Releases
  - [OpenSSL 1.0.0](#openssl-100)
  - [OpenSSL 0.9.x](#openssl-09x)
 
-OpenSSL 3.4
+OpenSSL 3.5
 -----------
 
-### Major changes between OpenSSL 3.4.7 and OpenSSL 3.4.8 [29 Sep 2026]
+### Major changes between OpenSSL 3.5.8 and OpenSSL 3.5.9 [29 Sep 2026]
 
-OpenSSL 3.4.8 is a security patch release.  The most severe CVE fixed
+OpenSSL 3.5.9 is a security patch release.  The most severe CVE fixed
 in this release is High.
 
 This release incorporates the following bug fixes and mitigations:
@@ -34,6 +35,9 @@ This release incorporates the following bug fixes and mitigations:
 
   * Fixed excessive memory allocation in relative CRLDP processing.
     ([CVE-2026-35189])
+
+  * Fixed QUIC unvalidated amplification credit may be over-accounted.
+    ([CVE-2026-35191])
 
   * Fixed potential CPU DoS via O(n^2) fragment reassembly in QUIC.
     ([CVE-2026-42772])
@@ -66,18 +70,28 @@ This release incorporates the following bug fixes and mitigations:
     implementation.
     ([CVE-2026-84784])
 
-### Major changes between OpenSSL 3.4.6 and OpenSSL 3.4.7 [25 Aug 2026]
+  * Fixed a bug where `EVP_DecryptFinal()` incorrectly reported a stale success
+    on AES-SIV authentication failure.
 
-OpenSSL 3.4.7 is a security patch release.  The most severe CVE fixed
+### Major changes between OpenSSL 3.5.7 and OpenSSL 3.5.8 [25 Aug 2026]
+
+OpenSSL 3.5.8 is a security patch release.  The most severe CVE fixed
 in this release is Moderate.
 
 This release incorporates the following bug fixes and mitigations:
+
+  * Fixed QUIC server being able to trigger double free when processing
+    `INITIAL` packet.
+    ([CVE-2026-18798])
 
   * Fixed heap buffer overflow in CMS key unwrapping.
     ([CVE-2026-63072])
 
   * Fixed invalid pointer dereference in CMP server via crafted `protectionAlg`.
     ([CVE-2026-63076])
+
+  * Fixed unbounded memory growth in QUIC server incoming channel queue.
+    ([CVE-2026-14456])
 
   * Fixed RPK server signature algorithm selection being able to dereference
     a missing certificate.
@@ -103,9 +117,9 @@ This release incorporates the following bug fixes and mitigations:
   * Fixed checking of authentication tags for empty ciphertexts for AEAD ciphers
     in CCM cipher mode.
 
-### Major changes between OpenSSL 3.4.5 and OpenSSL 3.4.6 [9 Jun 2026]
+### Major changes between OpenSSL 3.5.6 and OpenSSL 3.5.7 [9 Jun 2026]
 
-OpenSSL 3.4.6 is a security patch release.  The most severe CVE fixed
+OpenSSL 3.5.7 is a security patch release.  The most severe CVE fixed
 in this release is High.
 
 This release incorporates the following bug fixes and mitigations:
@@ -118,6 +132,9 @@ This release incorporates the following bug fixes and mitigations:
 
   * Fixed unbounded memory growth in the QUIC `PATH_CHALLENGE` handler.
     ([CVE-2026-34183])
+
+  * Fixed NULL pointer dereference in QUIC server initial packet handling.
+    ([CVE-2026-42764])
 
   * Fixed AES-OCB IV ignored on `EVP_Cipher()` path.
     ([CVE-2026-45445])
@@ -137,6 +154,9 @@ This release incorporates the following bug fixes and mitigations:
   * Fixed possible NULL dereference in password-dased CMS decryption.
     ([CVE-2026-42766])
 
+  * Fixed NULL pointer dereference in CRMF `EncryptedValue` decryption.
+    ([CVE-2026-42767])
+
   * Fixed multi-`RecipientInfo` Bleichenbacher Oracle in `CMS_decrypt()`
     and `PKCS7_decrypt()`.
     ([CVE-2026-42768])
@@ -154,15 +174,19 @@ This release incorporates the following bug fixes and mitigations:
 
   * Fixed excessive allocation of the handshake message buffer (aka HollowByte).
 
-### Major changes between OpenSSL 3.4.4 and OpenSSL 3.4.5 [7 Apr 2026]
+### Major changes between OpenSSL 3.5.5 and OpenSSL 3.5.6 [7 Apr 2026]
 
-OpenSSL 3.4.5 is a security patch release. The most severe CVE fixed in this
+OpenSSL 3.5.6 is a security patch release. The most severe CVE fixed in this
 release is Moderate.
 
 This release incorporates the following bug fixes and mitigations:
 
   * Fixed incorrect failure handling in RSA KEM RSASVE encapsulation.
     ([CVE-2026-31790])
+
+  * Fixed loss of key agreement group tuple structure when the `DEFAULT` keyword
+    is used in the server-side configuration of the key-agreement group list.
+    ([CVE-2026-2673])
 
   * Fixed potential use-after-free in DANE client code.
     ([CVE-2026-28387])
@@ -180,9 +204,9 @@ This release incorporates the following bug fixes and mitigations:
   * Fixed heap buffer overflow in hexadecimal conversion.
     ([CVE-2026-31789])
 
-### Major changes between OpenSSL 3.4.3 and OpenSSL 3.4.4 [27 Jan 2026]
+### Major changes between OpenSSL 3.5.4 and OpenSSL 3.5.5 [27 Jan 2026]
 
-OpenSSL 3.4.4 is a security patch release. The most severe CVE fixed in this
+OpenSSL 3.5.5 is a security patch release. The most severe CVE fixed in this
 release is High.
 
 This release incorporates the following bug fixes and mitigations:
@@ -195,6 +219,9 @@ This release incorporates the following bug fixes and mitigations:
 
   * Fixed NULL dereference in `SSL_CIPHER_find()` function on unknown cipher ID.
     ([CVE-2025-15468])
+
+  * Fixed `openssl dgst` one-shot codepath silently truncates inputs >16 MiB.
+    ([CVE-2025-15469])
 
   * Fixed TLS 1.3 `CompressedCertificate` excessive memory allocation.
     ([CVE-2025-66199])
@@ -223,9 +250,9 @@ This release incorporates the following bug fixes and mitigations:
     function.
     ([CVE-2026-22796])
 
-### Major changes between OpenSSL 3.4.2 and OpenSSL 3.4.3 [30 Sep 2025]
+### Major changes between OpenSSL 3.5.3 and OpenSSL 3.5.4 [30 Sep 2025]
 
-OpenSSL 3.4.3 is a security patch release. The most severe CVE fixed in this
+OpenSSL 3.5.4 is a security patch release. The most severe CVE fixed in this
 release is Moderate.
 
 This release incorporates the following bug fixes and mitigations:
@@ -239,13 +266,95 @@ This release incorporates the following bug fixes and mitigations:
   * Fix Out-of-bounds read in HTTP client no_proxy handling.
     ([CVE-2025-9232])
 
-### Major changes between OpenSSL 3.4.1 and OpenSSL 3.4.2 [1 Jul 2025]
+  * Reverted the synthesised `OPENSSL_VERSION_NUMBER` change for the release
+    builds, as it broke some exiting applications that relied on the previous
+    3.x semantics, as documented in `OpenSSL_version(3)`.
 
-OpenSSL 3.4.2 is a bug fix release.
+### Major changes between OpenSSL 3.5.2 and OpenSSL 3.5.3 [16 Sep 2025]
+
+OpenSSL 3.5.3 is a bug fix release.
 
 This release incorporates the following bug fixes and mitigations:
 
-  * Miscellaneous minor bug fixes.
+  * Added FIPS 140-3 PCT on DH key generation.
+
+  * Fixed the synthesised `OPENSSL_VERSION_NUMBER`.
+
+  * Removed PCT on key import in the FIPS provider as it is not required by
+    the standard.
+
+### Major changes between OpenSSL 3.5.1 and OpenSSL 3.5.2 [5 Aug 2025]
+
+OpenSSL 3.5.2 is a bug fix release.
+
+This release incorporates the following bug fixes and mitigations:
+
+  * The FIPS provider now performs a PCT on key import for RSA, EC and ECX.
+
+### Major changes between OpenSSL 3.5.0 and OpenSSL 3.5.1 [1 Jul 2025]
+
+OpenSSL 3.5.1 is a security patch release. The most severe CVE fixed in this
+release is Low.
+
+This release incorporates the following bug fixes and mitigations:
+
+  * Fix x509 application adds trusted use instead of rejected use.
+    ([CVE-2025-4575])
+
+### Major changes between OpenSSL 3.4 and OpenSSL 3.5.0 [8 Apr 2025]
+
+OpenSSL 3.5.0 is a feature release adding significant new functionality to
+OpenSSL.
+
+This release incorporates the following potentially significant or incompatible
+changes:
+
+  * Default encryption cipher for the `req`, `cms`, and `smime` applications
+    changed from `des-ede3-cbc` to `aes-256-cbc`.
+
+  * The default TLS supported groups list has been changed to include and
+    prefer hybrid PQC KEM groups. Some practically unused groups were removed
+    from the default list.
+
+  * The default TLS keyshares have been changed to offer X25519MLKEM768 and
+    and X25519.
+
+  * All `BIO_meth_get_*()` functions were deprecated.
+
+This release adds the following new features:
+
+  * Support for server side QUIC (RFC 9000)
+
+  * Support for 3rd party QUIC stacks including 0-RTT support
+
+  * Support for PQC algorithms (ML-KEM, ML-DSA and SLH-DSA)
+
+  * A new configuration option `no-tls-deprecated-ec` to disable support for
+    TLS groups deprecated in RFC8422
+
+  * A new configuration option `enable-fips-jitter` to make the FIPS provider
+    to use the `JITTER` seed source
+
+  * Support for central key generation in CMP
+
+  * Support added for opaque symmetric key objects (EVP_SKEY)
+
+  * Support for multiple TLS keyshares and improved TLS key establishment group
+    configurability
+
+  * API support for pipelining in provided cipher algorithms
+
+Known issues in 3.5.0
+
+  * <https://github.com/openssl/openssl/issues/27282>
+    Calling SSL_accept on objects returned from SSL_accept_connection
+    results in error.  It is expected that making this call will advance
+    the SSL handshake for the passed connection, but currently it does not.
+    This can be handled by calling SSL_do_handshake instead.  A fix is planned
+    for OpenSSL 3.5.1
+
+OpenSSL 3.4
+-----------
 
 ### Major changes between OpenSSL 3.4.0 and OpenSSL 3.4.1 [11 Feb 2025]
 
@@ -313,7 +422,7 @@ This release adds the following new features:
   * Support for integrity-only cipher suites TLS_SHA256_SHA256 and
     TLS_SHA384_SHA384 in TLS 1.3, as defined in RFC 9150
 
-  * Support for requesting CRL in CMP
+  * Support for retrieving certificate request templates and CRLs in CMP
 
   * Support for additional X.509v3 extensions related to Attribute Certificates
 
@@ -424,6 +533,8 @@ This release adds the following new features:
 
   * Added X509_STORE_get1_objects to avoid issues with the existing
     X509_STORE_get0_objects API in multi-threaded applications.
+
+  * Support for using certificate profiles and extended delayed delivery in CMP
 
 This release incorporates the following potentially significant or incompatible
 changes:
@@ -2059,6 +2170,7 @@ OpenSSL 0.9.x
 
 <!-- Links -->
 [CHANGES.md]: ./CHANGES.md
+[CMVP]: https://csrc.nist.gov/projects/cryptographic-module-validation-program
 [CVE-2005-2969]: https://openssl-library.org/news/vulnerabilities/#CVE-2005-2969
 [CVE-2006-2937]: https://openssl-library.org/news/vulnerabilities/#CVE-2006-2937
 [CVE-2006-2940]: https://openssl-library.org/news/vulnerabilities/#CVE-2006-2940
@@ -2233,23 +2345,27 @@ OpenSSL 0.9.x
 [CVE-2024-5535]: https://openssl-library.org/news/vulnerabilities/#CVE-2024-5535
 [CVE-2024-6119]: https://openssl-library.org/news/vulnerabilities/#CVE-2024-6119
 [CVE-2024-9143]: https://openssl-library.org/news/vulnerabilities/#CVE-2024-9143
-[CVE-2024-12797]: https://openssl-library.org/news/vulnerabilities/#CVE-2024-12797
 [CVE-2024-13176]: https://openssl-library.org/news/vulnerabilities/#CVE-2024-13176
+[CVE-2025-4575]: https://openssl-library.org/news/vulnerabilities/#CVE-2025-4575
 [CVE-2025-9230]: https://openssl-library.org/news/vulnerabilities/#CVE-2025-9230
 [CVE-2025-9231]: https://openssl-library.org/news/vulnerabilities/#CVE-2025-9231
 [CVE-2025-9232]: https://openssl-library.org/news/vulnerabilities/#CVE-2025-9232
 [CVE-2025-11187]: https://openssl-library.org/news/vulnerabilities/#CVE-2025-11187
 [CVE-2025-15467]: https://openssl-library.org/news/vulnerabilities/#CVE-2025-15467
 [CVE-2025-15468]: https://openssl-library.org/news/vulnerabilities/#CVE-2025-15468
+[CVE-2025-15469]: https://openssl-library.org/news/vulnerabilities/#CVE-2025-15469
 [CVE-2025-66199]: https://openssl-library.org/news/vulnerabilities/#CVE-2025-66199
 [CVE-2025-68160]: https://openssl-library.org/news/vulnerabilities/#CVE-2025-68160
 [CVE-2025-69418]: https://openssl-library.org/news/vulnerabilities/#CVE-2025-69418
 [CVE-2025-69419]: https://openssl-library.org/news/vulnerabilities/#CVE-2025-69419
 [CVE-2025-69420]: https://openssl-library.org/news/vulnerabilities/#CVE-2025-69420
 [CVE-2025-69421]: https://openssl-library.org/news/vulnerabilities/#CVE-2025-69421
+[CVE-2026-2673]: https://openssl-library.org/news/vulnerabilities/#CVE-2026-2673
 [CVE-2026-7383]: https://openssl-library.org/news/vulnerabilities/#CVE-2026-7383
 [CVE-2026-9076]: https://openssl-library.org/news/vulnerabilities/#CVE-2026-9076
+[CVE-2026-14456]: https://openssl-library.org/news/vulnerabilities/#CVE-2026-14456
 [CVE-2026-14457]: https://openssl-library.org/news/vulnerabilities/#CVE-2026-14457
+[CVE-2026-18798]: https://openssl-library.org/news/vulnerabilities/#CVE-2026-18798
 [CVE-2026-22795]: https://openssl-library.org/news/vulnerabilities/#CVE-2026-22795
 [CVE-2026-22796]: https://openssl-library.org/news/vulnerabilities/#CVE-2026-22796
 [CVE-2026-28387]: https://openssl-library.org/news/vulnerabilities/#CVE-2026-28387
@@ -2263,7 +2379,10 @@ OpenSSL 0.9.x
 [CVE-2026-34182]: https://openssl-library.org/news/vulnerabilities/#CVE-2026-34182
 [CVE-2026-34183]: https://openssl-library.org/news/vulnerabilities/#CVE-2026-34183
 [CVE-2026-35189]: https://openssl-library.org/news/vulnerabilities/#CVE-2026-35189
+[CVE-2026-35191]: https://openssl-library.org/news/vulnerabilities/#CVE-2026-35191
+[CVE-2026-42764]: https://openssl-library.org/news/vulnerabilities/#CVE-2026-42764
 [CVE-2026-42766]: https://openssl-library.org/news/vulnerabilities/#CVE-2026-42766
+[CVE-2026-42767]: https://openssl-library.org/news/vulnerabilities/#CVE-2026-42767
 [CVE-2026-42768]: https://openssl-library.org/news/vulnerabilities/#CVE-2026-42768
 [CVE-2026-42769]: https://openssl-library.org/news/vulnerabilities/#CVE-2026-42769
 [CVE-2026-42770]: https://openssl-library.org/news/vulnerabilities/#CVE-2026-42770
@@ -2288,6 +2407,8 @@ OpenSSL 0.9.x
 [CVE-2026-77696]: https://openssl-library.org/news/vulnerabilities/#CVE-2026-77696
 [CVE-2026-84782]: https://openssl-library.org/news/vulnerabilities/#CVE-2026-84782
 [CVE-2026-84784]: https://openssl-library.org/news/vulnerabilities/#CVE-2026-84784
+[ESV]: https://csrc.nist.gov/Projects/cryptographic-module-validation-program/entropy-validations
 [OpenSSL Guide]: https://www.openssl.org/docs/manmaster/man7/ossl-guide-introduction.html
 [README-QUIC.md]: ./README-QUIC.md
 [issue tracker]: https://github.com/openssl/openssl/issues
+[jitterentropy-library]: https://github.com/smuellerDD/jitterentropy-library
