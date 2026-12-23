@@ -4,6 +4,13 @@ OpenSSL FIPS Indicators
 The following document refers to behaviour required by the OpenSSL FIPS provider,
 the changes should not affect the default provider.
 
+Every algorithm implementation advertised with `fips=yes` by the FIPS provider
+must advertise `OSSL_ALG_PARAM_FIPS_APPROVED_INDICATOR` as a gettable context
+parameter and its getter must return 1 for an approved operation.  Missing
+indicator support is not an implicit indication of approval.  Implementations
+advertised with `fips=no` return 0 when they expose the indicator.  The default
+provider may omit the parameter; if it exposes the parameter, it returns 0.
+
 References
 ----------
 
@@ -102,6 +109,11 @@ remain in this state.
 This initially has a value of 1, and may be set to 0 if the algorithm is
 unapproved. The getter allows you to access the indicator value after the
 operation has completed (e.g. Final or Derive related functions)
+
+An implementation that is always approved still supplies the gettable
+parameter and getter.  Such a getter returns 1 without requiring an approval
+flag in its context.  This makes approval explicit instead of relying on the
+absence of an indicator.
 
 - Example Algorithm Check
 
@@ -275,8 +287,8 @@ There are a few places where we do not enforce key size that need to be addresse
 - DSA.  Keygen and Signing are no longer approved, verify is still allowed.
 - ECDSA B & K curves are deprecated, but still approved according to (IG C.K Resolution 4).\
   If we chose not to remove them , then we need to check that OSSL_PKEY_PARAM_USE_COFACTOR_ECDH is set for key agreement if the cofactor is not 1.
-- ED25519/ED448 is now approved.
-- X25519/X448 is not approved currently. keygen and keyexchange would also need an indicator if we allow it?
+- ED25519 and ED448 are now approved.
+- X25519 and X448 are not approved currently. keygen and keyexchange would also need an indicator if we allow them?
 - RSA encryption(for key agreement/key transport) using PKCSV15 is no longer allowed. (Note that this breaks TLS 1.2 using RSA for KeyAgreement),
   Padding mode updates required. Check RSA KEM also.
 - RSA signing using PKCS1 is still allowed (i.e. signature uses shaXXXWithRSAEncryption)

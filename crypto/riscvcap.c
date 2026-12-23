@@ -21,11 +21,16 @@
 #include <unistd.h>
 #include <sys/syscall.h>
 #include <asm/hwprobe.h>
+#include <sys/auxv.h>
 #endif
 
 extern size_t riscv_vlen_asm(void);
 
 static size_t vlen = 0;
+
+#ifdef OSSL_RISCV_HWPROBE
+unsigned int OPENSSL_riscv_hwcap_P = 0;
+#endif
 
 uint32_t OPENSSL_rdtsc(void)
 {
@@ -110,8 +115,9 @@ static void hwprobe_to_cap(void)
                 if (pairs[j].key == RISCV_capabilities[i].hwprobe_key
                     && (pairs[j].value & RISCV_capabilities[i].hwprobe_value)
                         != 0)
-                    /* Match, set relevant bit in OPENSSL_riscvcap_P[] */
-                    OPENSSL_riscvcap_P[RISCV_capabilities[i].index] |= (1 << RISCV_capabilities[i].bit_offset);
+                    if (!IS_IN_DEPEND_VECTOR(RISCV_capabilities[i].bit_offset) || VECTOR_CAPABLE)
+                        /* Match, set relevant bit in OPENSSL_riscvcap_P[] */
+                        OPENSSL_riscvcap_P[RISCV_capabilities[i].index] |= (1 << RISCV_capabilities[i].bit_offset);
             }
         }
     }
@@ -140,6 +146,7 @@ void OPENSSL_cpuid_setup(void)
     }
 #ifdef OSSL_RISCV_HWPROBE
     else {
+        OPENSSL_riscv_hwcap_P = getauxval(AT_HWCAP);
         hwprobe_to_cap();
     }
 #endif

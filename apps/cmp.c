@@ -10,6 +10,7 @@
  */
 
 /* This app is disabled when OPENSSL_NO_CMP is defined. */
+#include "internal/e_os.h"
 
 #include <string.h>
 #include <ctype.h>
@@ -123,6 +124,8 @@ static char *opt_profile = NULL;
 /* certificate enrollment */
 static char *opt_newkey = NULL;
 static char *opt_newkeypass = NULL;
+static int opt_centralkeygen = 0;
+static char *opt_newkeyout = NULL;
 static char *opt_subject = NULL;
 static int opt_days = 0;
 static char *opt_reqexts = NULL;
@@ -198,6 +201,8 @@ static char *opt_srv_trusted = NULL;
 static char *opt_srv_untrusted = NULL;
 static char *opt_ref_cert = NULL;
 static char *opt_rsp_cert = NULL;
+static char *opt_rsp_key = NULL;
+static char *opt_rsp_keypass = NULL;
 static char *opt_rsp_crl = NULL;
 static char *opt_rsp_extracerts = NULL;
 static char *opt_rsp_capubs = NULL;
@@ -237,6 +242,8 @@ typedef enum OPTION_choice {
 
     OPT_NEWKEY,
     OPT_NEWKEYPASS,
+    OPT_CENTRALKEYGEN,
+    OPT_NEWKEYOUT,
     OPT_SUBJECT,
     OPT_DAYS,
     OPT_REQEXTS,
@@ -341,6 +348,8 @@ typedef enum OPTION_choice {
     OPT_SRV_UNTRUSTED,
     OPT_REF_CERT,
     OPT_RSP_CERT,
+    OPT_RSP_KEY,
+    OPT_RSP_KEYPASS,
     OPT_RSP_CRL,
     OPT_RSP_EXTRACERTS,
     OPT_RSP_CAPUBS,
@@ -395,6 +404,10 @@ const OPTIONS cmp_options[] = {
     { "newkey", OPT_NEWKEY, 's',
         "Private or public key for the requested cert. Default: CSR key or client key" },
     { "newkeypass", OPT_NEWKEYPASS, 's', "New private key pass phrase source" },
+    { "centralkeygen", OPT_CENTRALKEYGEN, '-',
+        "Request central (server-side) key generation. Default is local generation" },
+    { "newkeyout", OPT_NEWKEYOUT, 's',
+        "File to save centrally generated key, in PEM format" },
     { "subject", OPT_SUBJECT, 's',
         "Distinguished Name (DN) of subject to use in the requested cert template" },
     { OPT_MORE_STR, 0, 0,
@@ -430,7 +443,7 @@ const OPTIONS cmp_options[] = {
     { "disable_confirm", OPT_DISABLE_CONFIRM, '-',
         "Do not confirm newly enrolled certificate w/o requesting implicit" },
     { OPT_MORE_STR, 0, 0,
-        "confirmation. WARNING: This leads to behavior violating RFC 4210" },
+        "confirmation. WARNING: This leads to behavior violating RFC 9810" },
     { "certout", OPT_CERTOUT, 's',
         "File to save newly enrolled certificate" },
     { "chainout", OPT_CHAINOUT, 's',
@@ -499,7 +512,7 @@ const OPTIONS cmp_options[] = {
     { OPT_MORE_STR, 0, 0,
         "certificate responses (ip/cp/kup), revocation responses (rp), and PKIConf" },
     { OPT_MORE_STR, 0, 0,
-        "WARNING: This setting leads to behavior allowing violation of RFC 4210" },
+        "WARNING: This setting leads to behavior allowing violation of RFC 9810" },
     { "no_cache_extracerts", OPT_NO_CACHE_EXTRACERTS, '-',
         "Do not keep certificates received in the extraCerts CMP message field" },
     { "srvcertout", OPT_SRVCERTOUT, 's',
@@ -640,6 +653,12 @@ const OPTIONS cmp_options[] = {
         "Certificate to be expected for rr and any oldCertID in kur messages" },
     { "rsp_cert", OPT_RSP_CERT, 's',
         "Certificate to be returned as mock enrollment result" },
+    { "rsp_key", OPT_RSP_KEY, 's',
+        "Private key for the certificate to be returned as mock enrollment result" },
+    { OPT_MORE_STR, 0, 0,
+        "Key to be returned for central key pair generation" },
+    { "rsp_keypass", OPT_RSP_KEYPASS, 's',
+        "Response private key (and cert) pass phrase source" },
     { "rsp_crl", OPT_RSP_CRL, 's',
         "CRL to be returned in genp of type crls" },
     { "rsp_extracerts", OPT_RSP_EXTRACERTS, 's',
@@ -676,7 +695,7 @@ const OPTIONS cmp_options[] = {
     { OPT_MORE_STR, 0, 0,
         "certificate responses (ip/cp/kup), and revocation responses (rp)." },
     { OPT_MORE_STR, 0, 0,
-        "WARNING: This setting leads to behavior violating RFC 4210" },
+        "WARNING: This setting leads to behavior violating RFC 9810" },
     { "accept_unprotected", OPT_ACCEPT_UNPROTECTED, '-',
         "Accept missing or invalid protection of requests" },
     { "accept_unprot_err", OPT_ACCEPT_UNPROT_ERR, '-',
@@ -699,8 +718,8 @@ static varref cmp_vars[] = { /* must be in same order as enumerated above! */
     { &opt_cmd_s }, { &opt_infotype_s }, { &opt_profile }, { &opt_geninfo },
     { &opt_template }, { &opt_keyspec },
 
-    { &opt_newkey }, { &opt_newkeypass }, { &opt_subject },
-    { (char **)&opt_days }, { &opt_reqexts },
+    { &opt_newkey }, { &opt_newkeypass }, { (char **)&opt_centralkeygen },
+    { &opt_newkeyout }, { &opt_subject }, { (char **)&opt_days }, { &opt_reqexts },
     { &opt_sans }, { (char **)&opt_san_nodefault },
     { &opt_policies }, { &opt_policy_oids }, { (char **)&opt_policy_oids_critical },
     { (char **)&opt_popo }, { &opt_csr },
@@ -752,8 +771,8 @@ static varref cmp_vars[] = { /* must be in same order as enumerated above! */
     { &opt_srv_ref }, { &opt_srv_secret },
     { &opt_srv_cert }, { &opt_srv_key }, { &opt_srv_keypass },
     { &opt_srv_trusted }, { &opt_srv_untrusted },
-    { &opt_ref_cert }, { &opt_rsp_cert }, { &opt_rsp_crl },
-    { &opt_rsp_extracerts }, { &opt_rsp_capubs },
+    { &opt_ref_cert }, { &opt_rsp_cert }, { &opt_rsp_key }, { &opt_rsp_keypass },
+    { &opt_rsp_crl }, { &opt_rsp_extracerts }, { &opt_rsp_capubs },
     { &opt_rsp_newwithnew }, { &opt_rsp_newwithold }, { &opt_rsp_oldwithnew },
 
     { (char **)&opt_poll_count }, { (char **)&opt_check_after },
@@ -1263,11 +1282,25 @@ static OSSL_CMP_SRV_CTX *setup_srv_ctx(ENGINE *engine)
     if (opt_rsp_cert == NULL) {
         CMP_warn("no -rsp_cert given for mock server");
     } else {
-        if (!setup_cert(srv_ctx, opt_rsp_cert, opt_keypass,
+        if (!setup_cert(srv_ctx, opt_rsp_cert, opt_rsp_keypass,
                 "cert the mock server returns on certificate requests",
                 (add_X509_fn_t)ossl_cmp_mock_srv_set1_certOut))
             goto err;
     }
+    if (opt_rsp_key != NULL) {
+        EVP_PKEY *pkey = load_key_pwd(opt_rsp_key, opt_keyform,
+            opt_rsp_keypass, engine,
+            "private key for enrollment cert");
+
+        if (pkey == NULL
+            || !ossl_cmp_mock_srv_set1_keyOut(srv_ctx, pkey)) {
+            EVP_PKEY_free(pkey);
+            goto err;
+        }
+        EVP_PKEY_free(pkey);
+    }
+    cleanse(opt_rsp_keypass);
+
     if (!setup_mock_crlout(srv_ctx, opt_rsp_crl,
             "CRL to be returned by the mock server"))
         goto err;
@@ -1739,10 +1772,26 @@ static int setup_request_ctx(OSSL_CMP_CTX *ctx, ENGINE *engine)
     if (!set_name(opt_issuer, OSSL_CMP_CTX_set1_issuer, ctx, "issuer"))
         return 0;
     if (opt_cmd == CMP_IR || opt_cmd == CMP_CR || opt_cmd == CMP_KUR) {
-        if (opt_reqin == NULL && opt_newkey == NULL
+        if (opt_reqin == NULL && opt_newkey == NULL && !opt_centralkeygen
             && opt_key == NULL && opt_csr == NULL && opt_oldcert == NULL) {
-            CMP_err("missing -newkey (or -key) to be certified and no -csr, -oldcert, -cert, or -reqin option given, which could provide fallback public key");
+            CMP_err("missing -newkey (or -key) to be certified and no -csr, -oldcert, -cert, or -reqin option given, which could provide fallback public key."
+                    " Neither central key generation is requested.");
             return 0;
+        }
+        if (opt_popo == OSSL_CRMF_POPO_NONE && !opt_centralkeygen) {
+            CMP_info("POPO is disabled, which implies -centralkeygen");
+            opt_centralkeygen = 1;
+        }
+        if (opt_centralkeygen) {
+            if (opt_popo > OSSL_CRMF_POPO_NONE) {
+                CMP_err1("-popo value %d is inconsistent with -centralkeygen", opt_popo);
+                return 0;
+            }
+            if (opt_newkeyout == NULL) {
+                CMP_err("-newkeyout not given, nowhere to save centrally generated key");
+                return 0;
+            }
+            opt_popo = OSSL_CRMF_POPO_NONE;
         }
         if (opt_newkey == NULL
             && opt_popo != OSSL_CRMF_POPO_NONE
@@ -1790,6 +1839,12 @@ static int setup_request_ctx(OSSL_CMP_CTX *ctx, ENGINE *engine)
             CMP_warn1("-policies %s", msg);
         if (opt_policy_oids != NULL)
             CMP_warn1("-policy_oids %s", msg);
+        if (opt_popo != OSSL_CRMF_POPO_NONE - 1)
+            CMP_warn1("-popo %s", msg);
+        if (opt_centralkeygen)
+            CMP_warn1("-popo -1 or -centralkeygen %s", msg);
+        if (opt_newkeyout != NULL)
+            CMP_warn1("-newkeyout %s", msg);
         if (opt_cmd != CMP_P10CR) {
             if (opt_implicit_confirm)
                 CMP_warn1("-implicit_confirm %s, and 'p10cr'", msg);
@@ -1894,13 +1949,14 @@ static int setup_request_ctx(OSSL_CMP_CTX *ctx, ENGINE *engine)
             pkey = load_pubkey(file, format, 0, pass, engine, desc);
             priv = 0;
         }
-        cleanse(opt_newkeypass);
+
         if (pkey == NULL || !OSSL_CMP_CTX_set0_newPkey(ctx, priv, pkey)) {
             EVP_PKEY_free(pkey);
             return 0;
         }
     } else if (opt_reqin != NULL
-        && opt_key == NULL && opt_csr == NULL && opt_oldcert == NULL) {
+        && opt_key == NULL && opt_csr == NULL && opt_oldcert == NULL
+        && !opt_centralkeygen) {
         if (!set_fallback_pubkey(ctx))
             return 0;
     }
@@ -2985,12 +3041,17 @@ static int get_opts(int argc, char **argv)
         case OPT_KEYSPEC:
             opt_keyspec = opt_str();
             break;
-
         case OPT_NEWKEY:
             opt_newkey = opt_str();
             break;
         case OPT_NEWKEYPASS:
             opt_newkeypass = opt_str();
+            break;
+        case OPT_CENTRALKEYGEN:
+            opt_centralkeygen = 1;
+            break;
+        case OPT_NEWKEYOUT:
+            opt_newkeyout = opt_str();
             break;
         case OPT_SUBJECT:
             opt_subject = opt_str();
@@ -3149,6 +3210,12 @@ static int get_opts(int argc, char **argv)
         case OPT_RSP_CERT:
             opt_rsp_cert = opt_str();
             break;
+        case OPT_RSP_KEY:
+            opt_rsp_key = opt_str();
+            break;
+        case OPT_RSP_KEYPASS:
+            opt_rsp_keypass = opt_str();
+            break;
         case OPT_RSP_CRL:
             opt_rsp_crl = opt_str();
             break;
@@ -3260,7 +3327,7 @@ static int cmp_server(OSSL_CMP_CTX *srv_cmp_ctx)
                 goto next;
             }
             OPENSSL_free(path);
-            resp = OSSL_CMP_CTX_server_perform(cmp_ctx, req);
+            resp = OSSL_CMP_CTX_server_perform(cmp_ctx /* of client */, req);
             OSSL_CMP_MSG_free(req);
             if (resp == NULL) {
                 (void)http_server_send_status(prog, cbio,
@@ -3609,7 +3676,6 @@ int cmp_main(int argc, char **argv)
     int i;
     X509 *newcert = NULL;
     ENGINE *engine = NULL;
-    OSSL_CMP_CTX *srv_cmp_ctx = NULL;
     int ret = 0; /* default: failure */
 
     if (!handle_opts_upfront(argc, argv))
@@ -3717,17 +3783,22 @@ int cmp_main(int argc, char **argv)
             goto err;
         }
     }
+
     if (opt_server != NULL && opt_use_mock_srv) {
         CMP_err("cannot use both -server and -use_mock_srv options");
         goto err;
     }
+    if ((opt_server == NULL || opt_use_mock_srv) && opt_tls_used) {
+        CMP_warn("ignoring -tls_used option since -server is not given or -use_mock_srv is given");
+        opt_tls_used = 0;
+    }
+
 #endif
 
     if (opt_ignore_keyusage)
         (void)OSSL_CMP_CTX_set_option(cmp_ctx, OSSL_CMP_OPT_IGNORE_KEYUSAGE, 1);
     if (opt_no_cache_extracerts)
-        (void)OSSL_CMP_CTX_set_option(cmp_ctx, OSSL_CMP_OPT_NO_CACHE_EXTRACERTS,
-            1);
+        (void)OSSL_CMP_CTX_set_option(cmp_ctx, OSSL_CMP_OPT_NO_CACHE_EXTRACERTS, 1);
 
     if (opt_reqout_only == NULL && (opt_use_mock_srv
 #if !defined(OPENSSL_NO_SOCK) && !defined(OPENSSL_NO_HTTP)
@@ -3735,27 +3806,25 @@ int cmp_main(int argc, char **argv)
 #endif
             )) {
         OSSL_CMP_SRV_CTX *srv_ctx;
+        OSSL_CMP_CTX *srv_cmp_ctx;
 
         if ((srv_ctx = setup_srv_ctx(engine)) == NULL)
             goto err;
+        OSSL_CMP_CTX_set_transfer_cb_arg(cmp_ctx /* of client */, srv_ctx);
+
         srv_cmp_ctx = OSSL_CMP_SRV_CTX_get0_cmp_ctx(srv_ctx);
-        OSSL_CMP_CTX_set_transfer_cb_arg(cmp_ctx, srv_ctx);
         if (!OSSL_CMP_CTX_set_log_cb(srv_cmp_ctx, print_to_bio_err)) {
-            CMP_err1("cannot set up error reporting and logging for %s", prog);
+            CMP_err1("cannot set up server-side error reporting and logging for %s", prog);
             goto err;
         }
         OSSL_CMP_CTX_set_log_verbosity(srv_cmp_ctx, opt_verbosity);
-    }
 
 #if !defined(OPENSSL_NO_SOCK) && !defined(OPENSSL_NO_HTTP)
-    if (opt_tls_used && (opt_use_mock_srv || opt_server == NULL)) {
-        CMP_warn("ignoring -tls_used option since -use_mock_srv is given or -server is not given");
-        opt_tls_used = 0;
-    }
-
-    if (opt_port != NULL) { /* act as very basic CMP HTTP server */
-        ret = cmp_server(srv_cmp_ctx);
-        goto err;
+        if (opt_port != NULL) { /* act as very basic CMP HTTP server only */
+            ret = cmp_server(srv_cmp_ctx);
+            goto err;
+        }
+#endif
     }
 
     /* act as CMP client, possibly using internal mock server */
@@ -3764,6 +3833,10 @@ int cmp_main(int argc, char **argv)
         const char *msg = "option is ignored since -reqout_only option is given";
 
 #if !defined(OPENSSL_NO_SOCK) && !defined(OPENSSL_NO_HTTP)
+        if (opt_port != NULL) {
+            CMP_err("the -reqout_only client option does not combine with -port implying server behavior");
+            goto err;
+        }
         if (opt_server != NULL)
             CMP_warn1("-server %s", msg);
 #endif
@@ -3778,12 +3851,13 @@ int cmp_main(int argc, char **argv)
         opt_reqout = opt_reqout_only;
     }
     if (opt_rspin != NULL) {
+#if !defined(OPENSSL_NO_SOCK) && !defined(OPENSSL_NO_HTTP)
         if (opt_server != NULL)
             CMP_warn("-server option is not used if enough filenames given for -rspin");
+#endif
         if (opt_use_mock_srv)
             CMP_warn("-use_mock_srv option is not used if enough filenames given for -rspin");
     }
-#endif
 
     if (!setup_client_ctx(cmp_ctx, engine)) {
         CMP_err("cannot set up CMP context");
@@ -3861,6 +3935,35 @@ int cmp_main(int argc, char **argv)
                     opt_cacertsout, "CA")
                 < 0)
                 goto err;
+            if (opt_centralkeygen) {
+                EVP_CIPHER *cipher = NULL;
+                char *pass_string = NULL;
+                BIO *out;
+                int result = 1;
+                EVP_PKEY *new_key = OSSL_CMP_CTX_get0_newPkey(cmp_ctx, 1 /* priv */);
+
+                if (new_key == NULL)
+                    goto err;
+                if ((out = bio_open_owner(opt_newkeyout, FORMAT_PEM, 1)) == NULL)
+                    goto err;
+                if (opt_newkeypass != NULL) {
+                    pass_string = get_passwd(opt_newkeypass,
+                        "Centrally generated private key password");
+                    cipher = EVP_CIPHER_fetch(app_get0_libctx(), SN_aes_256_cbc, app_get0_propq());
+                }
+
+                CMP_info1("saving centrally generated key to file '%s'", opt_newkeyout);
+                if (PEM_write_bio_PrivateKey(out, new_key, cipher, NULL, 0, NULL,
+                        (void *)pass_string)
+                    <= 0)
+                    result = 0;
+
+                BIO_free(out);
+                clear_free(pass_string);
+                EVP_CIPHER_free(cipher);
+                if (!result)
+                    goto err;
+            }
         }
         if (!OSSL_CMP_CTX_reinit(cmp_ctx))
             goto err;

@@ -1,10 +1,6 @@
-SUBDIRS=record rio
+SUBDIRS=record rio quic
 
 LIBS=../libssl
-
-IF[{- !$disabled{quic} -}]
-  SUBDIRS=quic
-ENDIF
 
 SOURCE[../libssl]=\
         pqueue.c \
@@ -34,4 +30,10 @@ ENDIF
 
 IF[{- !$disabled{quic} -}]
   SOURCE[../libssl]=priority_queue.c
+  SHARED_SOURCE[../libssl] = ../crypto/hashtable/hashfunc.c
+  IF[{- $disabled{siphash} -}]
+    SOURCE[../libssl]=../crypto/siphash/siphash.c
+  ELSE
+    SHARED_SOURCE[../libssl]=../crypto/siphash/siphash.c
+  ENDIF
 ENDIF
